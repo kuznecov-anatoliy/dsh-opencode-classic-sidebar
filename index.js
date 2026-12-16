@@ -29,7 +29,7 @@ const SESSION_RENAME_PATH = '/api/dsh-opencode-classic-sidebar/session-rename'
 const CACHE_MS = 30_000
 const API_KEY_REF = 'DEEPSEEK_API_KEY'
 const API_URL = 'https://api.deepseek.com/user/balance'
-const VERSION = '0.1.0'
+const VERSION = '0.1.1'
 
 export const inject = ['connection']
 
