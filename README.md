@@ -84,7 +84,7 @@ comes back.
   on the logo row and `data-platform`/`data-windows-titlebar` on the document
   element — never through the shipped CSS-module hashes. A future sidebar
   redesign can drop that cosmetic override; it cannot break the list itself.
-- Requires DeepSeek Harness `>=0.2.2-rc.1 <0.3.0`.
+- Requires DeepSeek Harness `>=0.2.2-rc.1 <0.4.0-0` (works on the 0.3.0 line; checked against 0.3.0-rc.3).
 
 ## Development
 

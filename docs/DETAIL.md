@@ -115,8 +115,8 @@ itself, which uses its own classes.
 - Sessions cannot be deleted: the harness API exposes archive/unarchive only.
 - The rename route depends on an internal Host service (`sessionController`);
   a future release can move or rename it, and the action then reports failure.
-- `engines.dsh` is `>=0.2.2-rc.1 <0.3.0`, matching the release this bundle was
-  built and verified against.
+- `engines.dsh` is `>=0.2.2-rc.1 <0.4.0-0`; the 0.3.0-rc.3 client slots, props,
+  host routes and sidebar DOM were re-checked before widening the range.
 
 ## Verification
 
