@@ -812,16 +812,23 @@ html[data-windows-titlebar] [data-window-drag]:has([data-slot='sidebar.brand.mar
   opacity: 0.5;
 }
 [data-dpr-balance-metrics] {
-  flex: 0 1 auto;
+  /* Fixed two-column grid shared with the Go chip: labels start at the same x,
+     values end at the same x, so the two rows read as columns. */
+  flex: 0 0 150px;
+  width: 150px;
   min-width: 0;
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: 70px 70px;
+  column-gap: 10px;
   align-items: baseline;
-  gap: 10px;
   margin-left: auto;
 }
 [data-dpr-balance-metric] {
-  display: inline-flex;
+  display: flex;
   align-items: baseline;
+  /* The columns keep a shared grid, but each label hugs its value on the
+     column's right edge instead of floating at the far left. */
+  justify-content: flex-end;
   gap: 3px;
   min-width: 0;
   white-space: nowrap;
@@ -844,8 +851,145 @@ html[data-windows-titlebar] [data-window-drag]:has([data-slot='sidebar.brand.mar
 }
 `
 
+    /* OpenCode Go usage chip: same shape as the balance chip, one row below it. */
+    const GO_CSS = `
+/* The shipped footer action bar is a non-wrapping flex row. Two full-width
+   chips need it to wrap onto a second line: target the bar by its slot child
+   (a stable seam), never by its hashed class name. */
+body div:has(> [data-slot='sidebar.footer.action']) {
+  flex-wrap: wrap;
+  height: auto;
+}
+[data-dpr-go] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  flex: 0 0 100%;
+  order: -1;
+  width: 100%;
+  height: 28px;
+  margin: 0 0 4px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--dsw-radius-md, 8px);
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 16px;
+  text-align: left;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+  row-gap: 2px;
+  transition: background-color 0.12s ease;
+}
+@media (hover: hover) {
+  [data-dpr-go]:hover {
+    background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2));
+  }
+}
+[data-dpr-go]:focus-visible {
+  outline: var(--dsw-focus-ring-width, 2px) solid
+    var(--dsw-focus-ring-color, var(--dsw-alias-brand-primary));
+  outline-offset: -2px;
+}
+[data-dpr-go][data-loading='true'] {
+  opacity: 0.6;
+}
+[data-dpr-go-dot] {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--dsw-alias-label-tertiary, #8a8f98);
+  transition: background-color 0.12s ease;
+}
+[data-dpr-go][data-tone='warn'] [data-dpr-go-dot] {
+  background: var(--dsw-alias-state-warn-primary, #d68a1f);
+}
+[data-dpr-go][data-tone='low'] [data-dpr-go-dot] {
+  background: var(--dsw-alias-state-error-primary, #c0392b);
+}
+[data-dpr-go][data-tone='muted'] [data-dpr-go-dot] {
+  background: var(--dsw-alias-state-idle-primary, #b6b6b6);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-dpr-go],
+  [data-dpr-go-dot] {
+    transition: none;
+  }
+}
+[data-dpr-go-name] {
+  flex: none;
+  font-size: 11px;
+  opacity: 0.75;
+}
+[data-dpr-go-amount] {
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  color: var(--dsw-alias-label-primary);
+}
+[data-dpr-go][data-tone='warn'] [data-dpr-go-amount] {
+  color: var(--dsw-alias-state-warn-primary);
+}
+[data-dpr-go][data-tone='low'] [data-dpr-go-amount] {
+  color: var(--dsw-alias-state-error-primary);
+}
+[data-dpr-go][data-tone='muted'] [data-dpr-go-amount] {
+  color: var(--dsw-alias-label-tertiary);
+}
+[data-dpr-go-sep] {
+  flex: none;
+  align-self: center;
+  width: 1px;
+  height: 10px;
+  margin: 0 8px;
+  background: var(--dsw-alias-border-l2, var(--dsw-alias-label-tertiary));
+  opacity: 0.5;
+}
+[data-dpr-go-metrics] {
+  flex: 0 0 150px;
+  width: 150px;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 70px 70px;
+  column-gap: 10px;
+  align-items: baseline;
+  margin-left: auto;
+}
+[data-dpr-go-metric] {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 3px;
+  min-width: 0;
+  white-space: nowrap;
+}
+[data-dpr-go-metric-label] {
+  flex: none;
+  font-size: 10px;
+  line-height: 1;
+  letter-spacing: 0;
+  color: var(--dsw-alias-label-tertiary);
+}
+[data-dpr-go-value] {
+  flex: none;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+}
+`
+
     const BALANCE_URL = '/api/dsh-opencode-classic-sidebar/balance'
     const BALANCE_REFRESH_URL = '/api/dsh-opencode-classic-sidebar/balance/refresh'
+    const GO_USAGE_URL = '/api/dsh-opencode-classic-sidebar/opencode-go/usage'
+    const GO_USAGE_REFRESH_URL = '/api/dsh-opencode-classic-sidebar/opencode-go/usage/refresh'
+    const GO_CONSOLE_URL = 'https://opencode.ai/console/go'
     /**
      * Session rename has no Client service: the shipped dialog belongs to the
      * browser we replaced. The Host half exposes the tiny route behind it.
@@ -872,7 +1016,7 @@ html[data-windows-titlebar] [data-window-drag]:has([data-slot='sidebar.brand.mar
     function insertStyles() {
       const tag = document.createElement('style')
       tag.dataset.projectsRail = ''
-      tag.textContent = CSS + BALANCE_CSS + TOPBAR_CSS
+      tag.textContent = CSS + BALANCE_CSS + GO_CSS + TOPBAR_CSS
       document.head.appendChild(tag)
       return tag
     }
@@ -1010,6 +1154,35 @@ html[data-windows-titlebar] [data-window-drag]:has([data-slot='sidebar.brand.mar
         }
     }
 
+    /** Footer chip strings for OpenCode Go usage limits. */
+    function goStrings() {
+      return isRu()
+        ? {
+          name: 'Go',
+          unavailable: 'Лимиты OpenCode Go недоступны',
+          updated: 'Обновлено',
+          rolling: '5 часов',
+          weekly: 'Неделя',
+          monthly: 'Месяц',
+          rollingShort: '5ч',
+          weeklyShort: 'нед',
+          reset: 'сброс',
+          hint: 'Нажмите, чтобы открыть консоль OpenCode Go (Shift+клик — обновить)',
+        }
+        : {
+          name: 'Go',
+          unavailable: 'OpenCode Go usage unavailable',
+          updated: 'Updated',
+          rolling: '5 hours',
+          weekly: 'Week',
+          monthly: 'Month',
+          rollingShort: '5h',
+          weeklyShort: 'wk',
+          reset: 'resets',
+          hint: 'Click to open the OpenCode Go console (Shift+click to refresh)',
+        }
+    }
+
     function currencySymbol(currency) {
       return currency === 'USD' ? '$' : '¥'
     }
@@ -1035,6 +1208,34 @@ html[data-windows-titlebar] [data-window-drag]:has([data-slot='sidebar.brand.mar
       const date = new Date(Number(at) || Date.now())
       const pad = (value) => String(value).padStart(2, '0')
       return pad(date.getHours()) + ':' + pad(date.getMinutes())
+    }
+
+    /** Local "HH:mm" when a limit resets later today, otherwise "DD.MM HH:mm". */
+    function resetOf(iso) {
+      if (typeof iso !== 'string' || iso === '') return ''
+      const date = new Date(iso)
+      if (Number.isNaN(date.getTime())) return ''
+      const now = new Date()
+      const pad = (value) => String(value).padStart(2, '0')
+      const time = pad(date.getHours()) + ':' + pad(date.getMinutes())
+      const sameDay = date.getFullYear() === now.getFullYear()
+        && date.getMonth() === now.getMonth()
+        && date.getDate() === now.getDate()
+      return sameDay ? time : pad(date.getDate()) + '.' + pad(date.getMonth() + 1) + ' ' + time
+    }
+
+    function percentOf(meter) {
+      const value = Number(meter?.percent)
+      if (!Number.isFinite(value)) return Number.NaN
+      return Math.max(0, Math.min(100, Math.round(value)))
+    }
+
+    /** Usage reads like a fuel gauge: amber from 75%, red at 90% or once limited. */
+    function goTone(value) {
+      const meters = [value?.rolling, value?.weekly, value?.monthly]
+      if (meters.some((meter) => meter?.status === 'rate-limited' || percentOf(meter) >= 90)) return 'low'
+      if (meters.some((meter) => percentOf(meter) >= 75)) return 'warn'
+      return 'ok'
     }
 
     /** Two letters from the project title, for the 40px tile. */
@@ -2062,6 +2263,136 @@ html[data-windows-titlebar] [data-window-drag]:has([data-slot='sidebar.brand.mar
         : null)
     }
 
+    /**
+     * OpenCode Go usage chip: the second footer row under the DeepSeek balance.
+     *
+     * Go is a subscription, so the official `/inference/go/v1/usage` endpoint
+     * reports the used share of the 5-hour, weekly and monthly limits instead of
+     * money. The host route keeps the API key out of the browser.
+     */
+    function GoUsageChip() {
+      const t = goStrings()
+      const [snapshot, setSnapshot] = React.useState(null)
+      const [pending, setPending] = React.useState(true)
+      const [failure, setFailure] = React.useState(null)
+
+      const load = React.useCallback(async (force) => {
+        setPending(true)
+        try {
+          const response = await fetch(force ? GO_USAGE_REFRESH_URL : GO_USAGE_URL, {
+            method: force ? 'POST' : 'GET',
+            credentials: 'same-origin',
+            headers: { accept: 'application/json' },
+          })
+          if (!response.ok) throw new Error('HTTP ' + response.status)
+          const next = await response.json()
+          setSnapshot(next)
+          setFailure(null)
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error)
+          setFailure(message)
+          setSnapshot((previous) => previous === null || previous.state === 'unconfigured'
+            ? { state: 'error', message }
+            : previous)
+        } finally {
+          setPending(false)
+        }
+      }, [])
+
+      React.useEffect(() => {
+        let alive = true
+        const tick = () => {
+          if (!alive) return
+          if (typeof document !== 'undefined' && document.hidden) return
+          void load(false)
+        }
+        void load(false)
+        const timer = window.setInterval(tick, BALANCE_POLL_MS)
+        const onFocus = () => tick()
+        const onVisible = () => {
+          if (typeof document !== 'undefined' && !document.hidden) tick()
+        }
+        window.addEventListener('focus', onFocus)
+        document.addEventListener('visibilitychange', onVisible)
+        return () => {
+          alive = false
+          window.clearInterval(timer)
+          window.removeEventListener('focus', onFocus)
+          document.removeEventListener('visibilitychange', onVisible)
+        }
+      }, [load])
+
+      /* No key in the host store means no Go row at all. */
+      if (snapshot === null || snapshot.state === 'unconfigured') return null
+
+      const ready = snapshot.state === 'ready'
+      let tone = 'muted'
+      let amount = '—'
+      let label = 'OpenCode Go · ' + t.unavailable
+      let accessible = 'OpenCode Go'
+      let rolling = Number.NaN
+      let weekly = Number.NaN
+      let monthly = Number.NaN
+
+      if (ready) {
+        rolling = percentOf(snapshot.rolling)
+        weekly = percentOf(snapshot.weekly)
+        monthly = percentOf(snapshot.monthly)
+        tone = goTone(snapshot)
+        amount = monthly + '%'
+        accessible = 'OpenCode Go: ' + t.rolling + ' ' + rolling + '%, ' + t.weekly + ' ' + weekly + '%, ' + t.monthly + ' ' + monthly + '%'
+        const resetSuffix = (meter) => {
+          const at = resetOf(meter?.resetsAt)
+          return at === '' ? '' : ' (' + t.reset + ' ' + at + ')'
+        }
+        label = [
+          'OpenCode Go · ' + t.updated + ' ' + clockOf(snapshot.at),
+          t.rolling + ': ' + rolling + '%' + resetSuffix(snapshot.rolling),
+          t.weekly + ': ' + weekly + '%' + resetSuffix(snapshot.weekly),
+          t.monthly + ': ' + monthly + '%' + resetSuffix(snapshot.monthly),
+          t.hint,
+        ].join('\n')
+      } else {
+        const detail = typeof snapshot.message === 'string' ? snapshot.message : failure
+        if (detail !== null && detail !== undefined && detail !== '') label = label + '\n' + detail
+        label = label + '\n' + t.hint
+        accessible = label.split('\n')[0]
+      }
+
+      const metric = (shortLabel, meter) => h('span', { 'data-dpr-go-metric': '' },
+        h('span', { 'data-dpr-go-metric-label': '' }, shortLabel),
+        h('span', { 'data-dpr-go-value': '' }, percentOf(meter) + '%'))
+
+      return h('button', {
+        type: 'button',
+        'data-dpr-go': '',
+        'data-tone': tone,
+        'data-loading': pending && !ready ? 'true' : 'false',
+        title: label,
+        'aria-label': accessible,
+        onClick: (event) => {
+          if (event !== undefined && event.shiftKey === true) {
+            void load(true)
+            return
+          }
+          try {
+            window.open(GO_CONSOLE_URL, '_blank', 'noopener,noreferrer')
+          } catch {
+            void load(true)
+          }
+        },
+      },
+      h('span', { 'data-dpr-go-dot': '' }),
+      h('span', { 'data-dpr-go-name': '' }, t.name),
+      h('span', { 'data-dpr-go-amount': '' }, amount),
+      ready ? h('span', { 'data-dpr-go-sep': '', 'aria-hidden': 'true' }) : null,
+      ready
+        ? h('span', { 'data-dpr-go-metrics': '' },
+          metric(t.rollingShort, snapshot.rolling),
+          metric(t.weeklyShort, snapshot.weekly))
+        : null)
+    }
+
     /* ------------------------------------------------ panel buttons in the strip */
 
     /*
@@ -2245,6 +2576,12 @@ html[data-windows-titlebar] [data-sidebar-scrollport] > nav {
             id: 'opencode-classic-balance',
             order: -10,
           }, BalanceChip))
+          // The OpenCode Go usage row sits right under the DeepSeek balance chip.
+          ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
+            name: 'sidebar.footer.action',
+            id: 'opencode-classic-go-usage',
+            order: -9,
+          }, GoUsageChip))
           // Windows only: elsewhere the caption strip does not exist and the
           // sidebar keeps its own panel list, which TOPBAR_CSS leaves alone.
           if (document.documentElement.hasAttribute('data-windows-titlebar')) {

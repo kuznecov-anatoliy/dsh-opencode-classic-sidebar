@@ -5,10 +5,10 @@ sidebar layout inside the DSH Web UI. It ships two halves:
 
 - `client.js` — a static Client module. It registers three slots:
   `sidebar.workspaces` (the project column and session list),
-  `sidebar.footer.action` (the balance chip) and, on Windows only,
-  `shell.overlay` (the panel buttons in the caption strip).
-- `index.js` — a Host plugin that serves the balance route and the session
-  rename route over `connection.fetch`.
+  `sidebar.footer.action` (the balance chip and the OpenCode Go usage chip) and,
+  on Windows only, `shell.overlay` (the panel buttons in the caption strip).
+- `index.js` — a Host plugin that serves the balance, OpenCode Go usage and
+  session rename routes over `connection.fetch`.
 
 ```yaml
 - insert:
@@ -83,6 +83,17 @@ missing service answers 503 and the Client shows a failure notice.
   `DSH_HOME/dsh-opencode-classic-sidebar/day-spend.json` (falling back to the
   earlier `dsh-projects-rail` and `dsh-rail` files once, so an existing history
   survives).
+- **OpenCode Go usage chip** — reads `/api/dsh-opencode-classic-sidebar/opencode-go/usage`
+  (GET) and `/opencode-go/usage/refresh` (POST). The Host calls
+  `https://opencode.ai/inference/go/v1/usage` with the `OPENCODE_GO_API_KEY`
+  credential (environment first, then the credential store) and returns the
+  `rolling` (5 hours), `weekly` and `monthly` meters: `status`, `percent` and
+  `resetsAt`. Go is a subscription, so these are percentages of its limits, not
+  money. The chip shows the monthly percent as its main reading and the 5-hour
+  and weekly percents beside it; the tooltip lists all three with reset times;
+  click opens the Go console, Shift+click refreshes. It hides itself when the
+  key is not configured. The 30 s cache is separate from the balance one, and
+  the client polls it every 60 s and on window focus.
 - **Panel buttons (Windows only)** — the Plugins and Schedules buttons render in
   the caption strip next to `[data-windows-menu]`, and the shipped navigation
   list is hidden by a rule scoped to `html[data-windows-titlebar]`, so other

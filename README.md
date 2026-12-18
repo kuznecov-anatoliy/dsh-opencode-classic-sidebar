@@ -3,7 +3,7 @@
 `dsh-opencode-classic-sidebar` brings the **classic, pre-redesign OpenCode sidebar
 layout** to the DSH Web UI: a narrow column of project tiles on the left, the
 selected project's sessions next to it, the global panel buttons in the Windows
-caption strip, and an account balance chip.
+caption strip, an account balance chip, and an OpenCode Go usage chip.
 
 "Classic" means the OpenCode sidebar as it looked before its redesign — the layout
 this bundle reproduces. It is an independent plugin: it copies a layout, not
@@ -65,6 +65,13 @@ comes back.
   settings row. Click opens the top-up page, Shift+click forces a refresh. The
   numbers come from the signed-in DeepSeek account, or from `DEEPSEEK_API_KEY`
   when there is no account.
+- **OpenCode Go usage chip** — the row under the balance: monthly used share as
+  the main reading, then the 5-hour and weekly limits; the tooltip lists all
+  three with their reset times. Click opens the OpenCode Go console, Shift+click
+  forces a refresh. It reads `GET https://opencode.ai/inference/go/v1/usage`
+  with the `OPENCODE_GO_API_KEY` credential and stays hidden when that key is
+  not configured. Go is a subscription, so the API reports percentages of its
+  limits, not a money balance.
 
 ## Layout and limits
 

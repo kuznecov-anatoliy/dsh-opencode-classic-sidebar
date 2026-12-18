@@ -29,7 +29,12 @@ const SESSION_RENAME_PATH = '/api/dsh-opencode-classic-sidebar/session-rename'
 const CACHE_MS = 30_000
 const API_KEY_REF = 'DEEPSEEK_API_KEY'
 const API_URL = 'https://api.deepseek.com/user/balance'
-const VERSION = '0.1.1'
+/** OpenCode Go is a subscription: the API reports the used share of each limit window. */
+const GO_USAGE_PATH = '/api/dsh-opencode-classic-sidebar/opencode-go/usage'
+const GO_REFRESH_PATH = '/api/dsh-opencode-classic-sidebar/opencode-go/usage/refresh'
+const GO_API_KEY_REF = 'OPENCODE_GO_API_KEY'
+const GO_USAGE_URL = 'https://opencode.ai/inference/go/v1/usage'
+const VERSION = '0.1.2'
 
 export const inject = ['connection']
 
@@ -355,6 +360,105 @@ async function snapshot(ctx, force) {
   return inflight
 }
 
+/* ------------------------------ OpenCode Go usage ------------------------------ */
+
+const GO_WINDOWS = ['rolling', 'weekly', 'monthly']
+
+/** One meter: `status`, whole-number `percent` and the ISO reset moment. */
+function goMeter(raw) {
+  if (raw === null || typeof raw !== 'object') return null
+  const percent = Number(raw.percent)
+  if (!Number.isFinite(percent)) return null
+  return {
+    status: raw.status === 'rate-limited' ? 'rate-limited' : 'ok',
+    percent: Math.min(100, Math.max(0, percent)),
+    resetsAt: typeof raw.resetsAt === 'string' ? raw.resetsAt : null,
+  }
+}
+
+/** The Go key lives in the same credential store as the DeepSeek one; it never reaches the browser. */
+async function readGoKey(ctx) {
+  let key = (process.env[GO_API_KEY_REF] ?? '').trim()
+  if (key === '') {
+    const credentials = ctx.get('credentials')
+    if (credentials !== undefined) {
+      try {
+        const resolved = await credentials.resolve(GO_API_KEY_REF)
+        key = (resolved?.value ?? '').trim()
+      } catch {
+        // No usable reference: treat Go as not configured rather than as an error.
+      }
+    }
+  }
+  return key
+}
+
+async function readGoUsage(ctx) {
+  let key
+  try {
+    key = await readGoKey(ctx)
+  } catch (error) {
+    return { state: 'error', message: describe(error) }
+  }
+  if (key === '') return { state: 'unconfigured' }
+
+  const signal = typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+    ? AbortSignal.timeout(10_000)
+    : undefined
+  let response
+  try {
+    response = await fetch(GO_USAGE_URL, {
+      headers: {
+        authorization: `Bearer ${key}`,
+        accept: 'application/json',
+        'user-agent': `dsh-opencode-classic-sidebar/${VERSION}`,
+      },
+      ...(signal === undefined ? {} : { signal }),
+    })
+  } catch (error) {
+    return { state: 'error', message: describe(error) }
+  }
+  if (!response.ok) return { state: 'error', message: `OpenCode Go usage API returned ${response.status}` }
+
+  let payload
+  try {
+    payload = await response.json()
+  } catch {
+    return { state: 'error', message: 'OpenCode Go usage API returned invalid JSON' }
+  }
+  const usage = payload?.usage
+  const value = { state: 'ready', at: Date.now() }
+  for (const windowName of GO_WINDOWS) {
+    const meter = goMeter(usage?.[windowName])
+    if (meter === null) return { state: 'error', message: 'OpenCode Go usage API returned no meters' }
+    value[windowName] = meter
+  }
+  return value
+}
+
+let goCachedValue = null
+let goCachedAt = 0
+let goInflight = null
+
+async function goSnapshot(ctx, force) {
+  const fresh = force !== true && goCachedValue !== null && Date.now() - goCachedAt < CACHE_MS
+  if (fresh) return goCachedValue
+  if (goInflight === null) {
+    goInflight = readGoUsage(ctx)
+      .then((value) => {
+        if (value.state === 'ready') {
+          goCachedValue = value
+          goCachedAt = Date.now()
+        }
+        return value
+      })
+      .finally(() => {
+        goInflight = null
+      })
+  }
+  return goInflight
+}
+
 function json(value, status = 200) {
   return new Response(JSON.stringify(value), {
     status,
@@ -395,6 +499,28 @@ export function apply(ctx) {
         fetch: async () => json(await snapshot(ctx, true)),
       }),
     'opencode-classic: balance refresh route',
+  )
+
+  ctx.effect(
+    () =>
+      ctx.connection.fetch.register({
+        path: GO_USAGE_PATH,
+        methods: ['GET'],
+        requestBody: 'buffered',
+        fetch: async () => json(await goSnapshot(ctx, false)),
+      }),
+    'opencode-classic: OpenCode Go usage route',
+  )
+
+  ctx.effect(
+    () =>
+      ctx.connection.fetch.register({
+        path: GO_REFRESH_PATH,
+        methods: ['POST'],
+        requestBody: 'buffered',
+        fetch: async () => json(await goSnapshot(ctx, true)),
+      }),
+    'opencode-classic: OpenCode Go usage refresh route',
   )
 
   // Rename one Session: the only verb the rail needs from the Host API that the

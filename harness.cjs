@@ -470,6 +470,15 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
   assert(chromeCss.includes(':has([data-slot=\'sidebar.brand.mark\'])'), 'the brand is dropped but the toggle survives')
   assert(chromeCss.includes('html[data-windows-titlebar] [data-window-drag]'), 'the Windows logo band collapses')
 
+  // 13. The footer keeps the DeepSeek balance chip and adds the OpenCode Go usage row.
+  assert(registered.has('sidebar.footer.action:opencode-classic-balance'), 'the DeepSeek balance chip is registered')
+  assert(registered.has('sidebar.footer.action:opencode-classic-go-usage'), 'the OpenCode Go usage chip is registered')
+  assert(styleTags[0].textContent.includes('[data-dpr-go]'), 'the Go usage chip styles ship in the same stylesheet')
+  assert(
+    styleTags[0].textContent.includes("div:has(> [data-slot='sidebar.footer.action'])"),
+    'the footer action bar is allowed to wrap for the second chip',
+  )
+
   console.log('harness OK')
   console.log(JSON.stringify({
     pick: calls.pick,
@@ -489,8 +498,6 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
   console.error(error)
   process.exitCode = 1
 })
-
-
 
 
 
