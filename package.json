@@ -1,6 +1,6 @@
 {
   "name": "dsh-opencode-classic-sidebar",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "The classic (pre-redesign) OpenCode sidebar layout for DeepSeek Harness: a project column next to the selected project's session list with pin, rename, fork, copy id and archive, an archive view, panel buttons in the Windows caption strip, an account balance chip, and an OpenCode Go usage chip.",
   "type": "module",
   "license": "MIT",

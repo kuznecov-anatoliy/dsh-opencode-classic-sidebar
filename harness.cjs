@@ -437,6 +437,39 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
   )
   assert(String(tileOfAll().props.title).includes('идёт работа'), 'the All tile keeps the hint in its tooltip')
 
+  // A parent Session that waits for a running subagent is still work in
+  // progress: the subagent row is hidden from the list, but its activity keeps
+  // the parent row and the project tile pulsing.
+  statusMap.set('s1', { running: false })
+  sessionState.byId['s-sub'] = {
+    id: 's-sub',
+    displayTitle: 'Субагент',
+    updatedAt: Date.now(),
+    retainedBy: { mainView: 0 },
+    origin: 'subagent',
+    parentId: 's1',
+    running: true,
+  }
+  render()
+  const childMarkers = markersOf(tileOfProject())
+  assert(
+    childMarkers.length === 1 && childMarkers[0].props['data-kind'] === 'run',
+    'a running subagent keeps its parent project active',
+  )
+  const s1Row = findAllByClass(tree, 'dpr-row').find((node) => String(node.props.title).startsWith('Сессия 1'))
+  assert(s1Row !== undefined, 'the parent row is rendered')
+  const s1Dots = []
+  walk(s1Row, (child) => {
+    if (String(child.props?.className ?? '').split(' ').includes('dpr-dot')) s1Dots.push(child)
+  })
+  assert(
+    s1Dots.length === 1 && s1Dots[0].props['data-kind'] === 'run',
+    'the waiting parent row still pulses',
+  )
+  delete sessionState.byId['s-sub']
+  statusMap.set('s1', { running: true })
+  render()
+
   // A pending question outranks running work on the project tile, and the All
   // tile still stays bare: the dot it used to borrow pointed at no project.
   statusMap.set('s2', { running: false, pendingInteraction: {}, completionUnread: false })
@@ -498,7 +531,6 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
   console.error(error)
   process.exitCode = 1
 })
-
 
 
 

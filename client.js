@@ -1560,6 +1560,32 @@ body div:has(> [data-slot='sidebar.footer.action']) {
       }, [liveSessionId, items])
 
       /**
+       * Session ids that are active right now: a Session that runs itself, or
+       * any ancestor of a running subagent. A parent that waits for its child
+       * is still "working" from the user's point of view, even though the Host
+       * reports the parent Agent as idle between turns. Subagent rows are
+       * hidden from the sidebar, so this is the only place their activity can
+       * reach a visible row or project tile.
+       */
+      const activeSessionIds = React.useMemo(() => {
+        const byId = list.byId ?? {}
+        const active = new Set()
+        for (const id of Object.keys(byId)) {
+          const row = byId[id]
+          if (row === undefined || row === null || row.running !== true) continue
+          active.add(id)
+          let parent = row.parentId
+          const seen = new Set([id])
+          while (parent !== undefined && parent !== null && !seen.has(parent)) {
+            seen.add(parent)
+            active.add(parent)
+            parent = byId[parent]?.parentId
+          }
+        }
+        return active
+      }, [list])
+
+      /**
        * Status facts of one project: whether anything runs there, whether a
        * Session waits for the user, and whether a completion stayed unread.
        * Archived and subagent Sessions are invisible here too, so they cannot
@@ -1574,7 +1600,7 @@ body div:has(> [data-slot='sidebar.footer.action']) {
           if (row === undefined || row === null || row.origin === 'subagent') continue
           const status = statusMap == null ? undefined : statusMap.get(sessionId)
           if (status === undefined) continue
-          if (status.running === true) state.running = true
+          if (status.running === true || activeSessionIds.has(sessionId)) state.running = true
           // A permission request or a question always counts as attention, even
           // for the Session you are looking at: the task stops until you answer,
           // and that must not look like ordinary progress.
@@ -1582,7 +1608,7 @@ body div:has(> [data-slot='sidebar.footer.action']) {
           if (status.completionUnread === true) state.unread = true
         }
         return state
-      }, [statusMap, archivedSet, list])
+      }, [statusMap, archivedSet, list, activeSessionIds])
 
       const allStatus = React.useMemo(() => {
         const total = { running: false, attention: false, unread: false }
@@ -1922,7 +1948,7 @@ body div:has(> [data-slot='sidebar.footer.action']) {
           kind: 'sessionMenu',
           id: row.id,
           title: row.displayTitle,
-          running: row.running === true || (status !== undefined && status.running === true),
+          running: row.running === true || activeSessionIds.has(row.id) || (status !== undefined && status.running === true),
           archived: archivedOnly,
         })
       }
@@ -1932,7 +1958,7 @@ body div:has(> [data-slot='sidebar.footer.action']) {
         : sessions.map((row) => {
           const status = statusMap == null ? undefined : statusMap.get(row.id)
           const attention = status !== undefined && status.pendingInteraction !== undefined
-          const running = row.running === true || (status !== undefined && status.running === true)
+          const running = row.running === true || activeSessionIds.has(row.id) || (status !== undefined && status.running === true)
           const unread = status !== undefined && status.completionUnread === true
           const kind = attention ? 'attention' : running ? 'run' : unread ? 'unread' : null
           const hint = kind === 'attention' ? text.waiting : kind === 'run' ? text.working : kind === 'unread' ? text.unread : null
@@ -2199,17 +2225,17 @@ body div:has(> [data-slot='sidebar.footer.action']) {
       const accessible = label.split('\n')[0]
 
       /* The right-hand numbers are today's balance drop (top-ups never make it
-         negative) and the running total; nothing is shown for a zero day. */
+         negative) and the running total; the spend column stays in place on a
+         zero day so the two rows keep their columns aligned. */
       const spent = ready ? Number.parseFloat(String(snapshot.spentToday ?? '')) : Number.NaN
       const gained = ready ? Number.parseFloat(String(snapshot.toppedUpToday ?? '')) : Number.NaN
       const grantedToday = ready ? Number.parseFloat(String(snapshot.grantedToday ?? '')) : Number.NaN
       const totalSpent = ready ? Number.parseFloat(String(snapshot.totalSpent ?? '')) : Number.NaN
       const totalSince = ready && typeof snapshot.totalSince === 'string' ? snapshot.totalSince : ''
-      const spentVisible = Number.isFinite(spent) && spent >= 0.005
-      const spentText = spentVisible ? spent.toFixed(2) : null
+      const spentText = Number.isFinite(spent) ? Math.max(spent, 0).toFixed(2) : null
       const totalVisible = Number.isFinite(totalSpent) && totalSpent >= 0.005
       const totalText = totalVisible ? totalSpent.toFixed(2) : null
-      const hasMetrics = spentVisible || totalVisible
+      const hasMetrics = spentText !== null || totalText !== null
       if (ready && Number.isFinite(spent)) {
         label = label + '\n' + t.today + ' ' + spent.toFixed(2)
         if (Number.isFinite(gained) && gained >= 0.005) label = label + '\n' + t.toppedUpToday + ' +' + gained.toFixed(2)
