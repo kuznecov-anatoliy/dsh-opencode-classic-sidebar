@@ -506,6 +506,43 @@ body[data-ds-dark-theme] {
   outline: 2px solid var(--dsw-alias-border-l2);
   outline-offset: -2px;
 }
+/* A subagent row nests under its parent: shallower and dimmer, with an
+   L-shaped branch guide so the tree reads without extra chrome. */
+.dpr-row[data-subagent] {
+  height: 26px;
+}
+.dpr-row[data-subagent] .dpr-row-title {
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+.dpr-row[data-subagent]:hover .dpr-row-title,
+.dpr-row[data-subagent][data-current] .dpr-row-title {
+  color: var(--dsw-alias-label-secondary);
+}
+.dpr-children {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: -2px 0 2px;
+}
+.dpr-branch {
+  flex: none;
+  align-self: stretch;
+  width: 10px;
+  position: relative;
+  opacity: 0.7;
+}
+.dpr-branch::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: -7px;
+  bottom: 50%;
+  width: 7px;
+  border-left: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.12));
+  border-bottom: 1px solid var(--dsw-alias-border-l1, rgba(255, 255, 255, 0.12));
+  border-bottom-left-radius: 4px;
+}
 .dpr-pin {
   flex: none;
   display: inline-flex;
@@ -1367,6 +1404,20 @@ body div:has(> [data-slot='sidebar.footer.action']) {
       return rows
     }
 
+    /**
+     * Durable address of one subagent Session: the main view needs the parent
+     * and the child, not a bare id. The catalog mode, when the parent's
+     * projection still holds it, decides whether the child accepts follow-ups.
+     */
+    function subagentAddressOf(child, list) {
+      const parentSessionId = child.parentId
+      if (parentSessionId === undefined) return child.id
+      const catalog = list.projectionsBySession?.[parentSessionId]?.values?.subagentCatalog
+      const entry = Array.isArray(catalog) ? catalog.find((item) => item?.id === child.id) : undefined
+      const mode = entry?.mode === 'one-shot' || entry?.mode === 'continuable' ? entry.mode : 'unknown'
+      return { parentSessionId, childSessionId: child.id, mode }
+    }
+
     /** Every reachable session, whichever workspace it belongs to. */
     function allRows(workspaces, list, archivedSet) {
       const seen = new Set()
@@ -1560,6 +1611,26 @@ body div:has(> [data-slot='sidebar.footer.action']) {
       }, [liveSessionId, items])
 
       /**
+       * Subagent path of the Session shown in the main view, as parent -> child.
+       * Only this chain is drawn: a subagent appears in the sidebar while its
+       * own session is open, never as a permanent list of every child a
+       * session has ever spawned.
+       */
+      const lineageChild = React.useMemo(() => {
+        const byParent = new Map()
+        const seen = new Set()
+        let current = liveSessionId
+        while (current !== undefined && current !== null && !seen.has(current)) {
+          seen.add(current)
+          const row = list.byId?.[current]
+          if (row === undefined || row === null || row.origin !== 'subagent') break
+          if (row.parentId !== undefined) byParent.set(row.parentId, row)
+          current = row.parentId
+        }
+        return byParent
+      }, [list, liveSessionId])
+
+      /**
        * Session ids that are active right now: a Session that runs itself, or
        * any ancestor of a running subagent. A parent that waits for its child
        * is still "working" from the user's point of view, even though the Host
@@ -1678,6 +1749,11 @@ body div:has(> [data-slot='sidebar.footer.action']) {
           console.error('[opencode-classic] openSession failed', error)
         }
       }, [])
+
+      /** Open a subagent Session in the main view through its durable address. */
+      const openSubagent = React.useCallback((child) => {
+        openSession(subagentAddressOf(child, list))
+      }, [openSession, list])
 
       const choose = React.useCallback((value, workspace) => {
         setSelected(value)
@@ -1953,46 +2029,66 @@ body div:has(> [data-slot='sidebar.footer.action']) {
         })
       }
 
+      /**
+       * One Session row followed by its subagent subtree. Depth 0 is a project
+       * Session; deeper rows are subagent children, indented under their parent
+       * and opened through their durable address instead of a bare id.
+       */
+      const renderRow = (row, depth) => {
+        const status = statusMap == null ? undefined : statusMap.get(row.id)
+        const attention = status !== undefined && status.pendingInteraction !== undefined
+        const running = row.running === true || activeSessionIds.has(row.id) || (status !== undefined && status.running === true)
+        const unread = status !== undefined && status.completionUnread === true
+        const kind = attention ? 'attention' : running ? 'run' : unread ? 'unread' : null
+        const hint = kind === 'attention' ? text.waiting : kind === 'run' ? text.working : kind === 'unread' ? text.unread : null
+        // Only the open Session's lineage is drawn; siblings stay hidden.
+        const child = archivedOnly || depth >= 4 ? undefined : lineageChild.get(row.id)
+        const tag = depth === 0 && (selection === ALL || archivedOnly) ? tagBySession.get(row.id) : undefined
+        const pinned = depth === 0 && pinnedSet.has(row.id) && !archivedOnly
+        const open = () => { if (depth === 0) openSession(row.id); else openSubagent(row) }
+        const node = h('div', {
+          key: row.id,
+          className: 'dpr-row',
+          role: 'button',
+          tabIndex: 0,
+          title: hint === null ? row.displayTitle : row.displayTitle + ' — ' + hint,
+          'data-current': row.id === liveSessionId ? 'true' : undefined,
+          'data-archived': archivedOnly ? 'true' : undefined,
+          'data-subagent': depth > 0 ? 'true' : undefined,
+          style: depth > 0 ? { paddingLeft: 8 + depth * 14 } : undefined,
+          onClick: open,
+          onKeyDown: (event) => {
+            if (event.target !== event.currentTarget) return
+            if (event.key !== 'Enter' && event.key !== ' ') return
+            event.preventDefault()
+            open()
+          },
+          onContextMenu: depth === 0 ? (event) => { openSessionMenu(event, row) } : undefined,
+        },
+        depth > 0 ? h('span', { key: 'branch', className: 'dpr-branch', 'aria-hidden': true }) : null,
+        kind === null ? null : h('span', { className: 'dpr-dot', 'data-kind': kind, 'aria-hidden': true }),
+        pinned ? h('span', { className: 'dpr-pin', 'aria-hidden': true }, glyph('pin', 11)) : null,
+        tag === undefined ? null : h('span', { className: 'dpr-tag', 'data-dpr-tone': tag.tone }, tag.tag),
+        h('span', { className: 'dpr-row-title' }, row.displayTitle),
+        h('span', { className: 'dpr-row-time' }, ageOf(row.updatedAt)),
+        depth === 0 ? h('button', {
+          key: 'more',
+          type: 'button',
+          className: 'dpr-row-more',
+          title: text.menu,
+          'aria-label': text.menu,
+          onClick: (event) => { openSessionMenu(event, row) },
+        }, glyph('more', 14)) : null)
+        if (child === undefined) return [node]
+        return [
+          node,
+          h('div', { key: row.id + ':children', className: 'dpr-children' }, renderRow(child, depth + 1)),
+        ]
+      }
+
       const rows = sessions.length === 0
         ? [h('div', { key: 'empty', className: 'dpr-empty' }, archivedOnly ? text.archivedEmpty : text.noSessions)]
-        : sessions.map((row) => {
-          const status = statusMap == null ? undefined : statusMap.get(row.id)
-          const attention = status !== undefined && status.pendingInteraction !== undefined
-          const running = row.running === true || activeSessionIds.has(row.id) || (status !== undefined && status.running === true)
-          const unread = status !== undefined && status.completionUnread === true
-          const kind = attention ? 'attention' : running ? 'run' : unread ? 'unread' : null
-          const hint = kind === 'attention' ? text.waiting : kind === 'run' ? text.working : kind === 'unread' ? text.unread : null
-          const tag = selection === ALL || archivedOnly ? tagBySession.get(row.id) : undefined
-          const pinned = pinnedSet.has(row.id) && !archivedOnly
-          return h('div', {
-            key: row.id,
-            className: 'dpr-row',
-            role: 'button',
-            tabIndex: 0,
-            title: hint === null ? row.displayTitle : row.displayTitle + ' — ' + hint,
-            'data-current': row.id === liveSessionId ? 'true' : undefined,
-            'data-archived': archivedOnly ? 'true' : undefined,
-            onClick: () => { openSession(row.id) },
-            onKeyDown: (event) => {
-              if (event.key !== 'Enter' && event.key !== ' ') return
-              event.preventDefault()
-              openSession(row.id)
-            },
-            onContextMenu: (event) => { openSessionMenu(event, row) },
-          },
-          kind === null ? null : h('span', { className: 'dpr-dot', 'data-kind': kind, 'aria-hidden': true }),
-          pinned ? h('span', { className: 'dpr-pin', 'aria-hidden': true }, glyph('pin', 11)) : null,
-          tag === undefined ? null : h('span', { className: 'dpr-tag', 'data-dpr-tone': tag.tone }, tag.tag),
-          h('span', { className: 'dpr-row-title' }, row.displayTitle),
-          h('span', { className: 'dpr-row-time' }, ageOf(row.updatedAt)),
-          h('button', {
-            type: 'button',
-            className: 'dpr-row-more',
-            title: text.menu,
-            'aria-label': text.menu,
-            onClick: (event) => { openSessionMenu(event, row) },
-          }, glyph('more', 14)))
-        })
+        : sessions.map((row) => renderRow(row, 0))
 
       /** The popover's items, by target: a Session row or a project tile/header. */
       const menuItemsFor = () => {

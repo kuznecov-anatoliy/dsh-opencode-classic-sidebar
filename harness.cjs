@@ -470,6 +470,70 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
   statusMap.set('s1', { running: true })
   render()
 
+  // The subagent tree follows the open Session: a child is invisible while
+  // its parent is open, and appears (with its durable address) once the child
+  // itself is the main-view Session.
+  sessionState.byId['s-sub-tree'] = {
+    id: 's-sub-tree',
+    displayTitle: 'Дочерняя сессия',
+    updatedAt: Date.now(),
+    retainedBy: { mainView: 0 },
+    origin: 'subagent',
+    parentId: 's1',
+    running: false,
+    blank: false,
+  }
+  sessionState.projectionsBySession = {
+    s1: { values: { subagentCatalog: [{ id: 's-sub-tree', label: 'Дочерняя сессия', mode: 'continuable' }] } },
+  }
+  render()
+  const childRow = () => findAllByClass(tree, 'dpr-row').find((node) => String(node.props.title).startsWith('Дочерняя сессия'))
+  assert(childRow() === undefined, 'a subagent stays hidden while its parent is open')
+  sessionState.byId.s1.retainedBy = { mainView: 0 }
+  sessionState.byId['s-sub-tree'].retainedBy = { mainView: 1 }
+  render()
+  assert(childRow() !== undefined, 'the subagent appears once its own session is open')
+  assert(childRow().props['data-current'] === 'true', 'the open subagent is the current row')
+  const openedBefore = calls.openSession.length
+  childRow().props.onClick()
+  const openedAddress = calls.openSession[openedBefore]
+  assert(
+    openedAddress !== undefined
+      && openedAddress.parentSessionId === 's1'
+      && openedAddress.childSessionId === 's-sub-tree'
+      && openedAddress.mode === 'continuable',
+    'a child row opens through its durable address',
+  )
+  sessionState.byId['s-sub-sub'] = {
+    id: 's-sub-sub',
+    displayTitle: 'Внучка',
+    updatedAt: Date.now(),
+    retainedBy: { mainView: 1 },
+    origin: 'subagent',
+    parentId: 's-sub-tree',
+    running: false,
+    blank: false,
+  }
+  sessionState.byId['s-sub-tree'].retainedBy = { mainView: 0 }
+  sessionState.projectionsBySession['s-sub-tree'] = {
+    values: { subagentCatalog: [{ id: 's-sub-sub', label: 'Внучка', mode: 'one-shot' }] },
+  }
+  render()
+  const grandChildRow = () => findAllByClass(tree, 'dpr-row').find((node) => String(node.props.title).startsWith('Внучка'))
+  assert(grandChildRow() !== undefined, 'the lineage chain renders every level')
+  const openedBeforeGrand = calls.openSession.length
+  grandChildRow().props.onClick()
+  const grandAddress = calls.openSession[openedBeforeGrand]
+  assert(
+    grandAddress !== undefined && grandAddress.parentSessionId === 's-sub-tree' && grandAddress.mode === 'one-shot',
+    'a nested child keeps its own parent address',
+  )
+  delete sessionState.byId['s-sub-sub']
+  sessionState.byId.s1.retainedBy = { mainView: 1 }
+  delete sessionState.byId['s-sub-tree']
+  delete sessionState.projectionsBySession
+  render()
+
   // A pending question outranks running work on the project tile, and the All
   // tile still stays bare: the dot it used to borrow pointed at no project.
   statusMap.set('s2', { running: false, pendingInteraction: {}, completionUnread: false })
@@ -531,6 +595,3 @@ const tick = () => new Promise((resolve) => setTimeout(resolve, 20))
   console.error(error)
   process.exitCode = 1
 })
-
-
-
