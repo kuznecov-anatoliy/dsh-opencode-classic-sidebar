@@ -12,7 +12,8 @@ OpenCode's code, and is not affiliated with the OpenCode project.
 ![The sidebar: project column with live markers, the project header with its path, the New session bar and the session list](assets/sidebar-overview.png)
 
 Top to bottom in that screenshot: the **project column** — **All**, then one tile
-per project (the project open in the main view wears a ring and a blue pulse),
+per project (the project open in the main view wears a ring and a spinning blue
+marker),
 then the **+** tile — the **project header** with the session count, the project
 **…** menu, the archive toggle and the shortened `~` path of the workspace, the
 **New session** bar, and the **session list** of the selected project with the
@@ -51,12 +52,12 @@ comes back.
   Clicking the child opens its transcript (with the shipped parent/child
   breadcrumb); one-shot subagents open read-only.
 - **Markers** — a ring on the tile that holds the session open in the main view, a
-  blue pulse while a session of that project runs, a faster red pulse when a
-  session waits for your answer (approval or question), a green dot for a
+  spinning blue ring while a session of that project runs, a faster red pulse
+  when a session waits for your answer (approval or question), a green dot for a
   finished session you have not looked at yet. Only project tiles carry a dot:
   the **All** tile is a filter over every project, so it stays bare and keeps the
   summed hints in its tooltip. A session waiting for a running subagent keeps
-  its blue pulse, and the subagent's own dot appears in the tree.
+  its spinner, and the subagent's own dot appears in the tree.
 - **Session actions** — the **…** button on a hovered row or a right click opens
   the row menu: pin/unpin, rename, fork, copy id, archive. Archived sessions are
   restored from the archive view, not deleted.

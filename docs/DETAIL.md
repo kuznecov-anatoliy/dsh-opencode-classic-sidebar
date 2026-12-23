@@ -66,12 +66,12 @@ missing service answers 503 and the Client shows a failure notice.
   parent's `subagentCatalog` projection and `unknown` as fallback, so the
   shipped breadcrumb and read-only composer work.
 - **Markers** — `retainedBy.mainView > 0` rings the tile of the project holding
-  the open session; running sessions pulse blue, sessions waiting for an answer
-  pulse red faster, `completionUnread` shows a green dot. One marker per tile by
-  priority red → blue → green. The **All** tile carries none of them: it filters
-  every project at once, so a dot on it would point at no project; its tooltip
-  still lists the summed hints. `prefers-reduced-motion` is honoured.
-  A running subagent keeps its ancestors pulsing even while their own Agent is
+  the open session; running sessions spin a blue ring, sessions waiting for an
+  answer pulse red faster, `completionUnread` shows a green dot. One marker per
+  tile by priority red → blue → green. The **All** tile carries none of them: it
+  filters every project at once, so a dot on it would point at no project; its
+  tooltip still lists the summed hints. `prefers-reduced-motion` is honoured.
+  A running subagent keeps its ancestors spinning even while their own Agent is
   idle between turns.
 - **Project header** — project title, session count, the project **…** menu, the
   archive toggle and the shortened `~` path of the workspace (full path in the

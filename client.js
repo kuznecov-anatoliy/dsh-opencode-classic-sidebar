@@ -200,7 +200,7 @@ body[data-ds-dark-theme] {
 .dpr-tag[data-dpr-tone] {
   color: var(--dpr-tile-ink);
 }
-/* Status markers on a tile: a pulsing dot (work in progress), a red dot
+/* Status markers on a tile: a spinning ring (work in progress), a red dot
    (a Session in this project waits for an answer) and a green dot (a Session
    finished while another one was open). */
 .dpr-marker {
@@ -211,10 +211,16 @@ body[data-ds-dark-theme] {
   pointer-events: none;
 }
 .dpr-marker[data-kind='run'] {
-  right: 3px;
-  bottom: 3px;
-  background: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #4d6bfe));
-  animation: dpr-pulse 1.1s ease-in-out infinite;
+  --dpr-run: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #4d6bfe));
+  right: 2px;
+  bottom: 2px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  background: transparent;
+  border: 1.5px solid color-mix(in srgb, var(--dpr-run) 30%, transparent);
+  border-top-color: var(--dpr-run);
+  animation: dpr-spin 0.8s linear infinite;
 }
 .dpr-marker[data-kind='attention'] {
   right: 1px;
@@ -229,9 +235,10 @@ body[data-ds-dark-theme] {
   top: 2px;
   background: var(--dsw-alias-state-success-primary, #3fb950);
 }
-@keyframes dpr-pulse {
-  0%, 100% { opacity: 0.35; transform: scale(0.6); }
-  50% { opacity: 1; transform: scale(1); }
+/* Work in progress spins instead of blinking: a turning ring reads as "busy",
+   while the red pulse stays reserved for "needs you". */
+@keyframes dpr-spin {
+  to { transform: rotate(360deg); }
 }
 /* A request for the user outranks ordinary progress: faster, harder pulse in
    red, so an approval or a question can be told apart from work at a glance. */
@@ -266,8 +273,14 @@ body[data-ds-dark-theme] {
   animation: dpr-pulse-attention 0.55s ease-in-out infinite;
 }
 .dpr-dot[data-kind='run'] {
-  background: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #4d6bfe));
-  animation: dpr-pulse 1.1s ease-in-out infinite;
+  --dpr-run: var(--dsw-alias-state-business-primary, var(--dsw-alias-brand-primary, #4d6bfe));
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  background: transparent;
+  border: 1.5px solid color-mix(in srgb, var(--dpr-run) 30%, transparent);
+  border-top-color: var(--dpr-run);
+  animation: dpr-spin 0.8s linear infinite;
 }
 @media (prefers-reduced-motion: reduce) {
   .dpr-dot[data-kind='run'],
