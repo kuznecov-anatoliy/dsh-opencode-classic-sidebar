@@ -55,8 +55,11 @@ missing service answers 503 and the Client shows a failure notice.
   Clicking a tile opens the newest session of that project.
 - **Session list** — rows with title and relative time. The **…** button appears
   on hover in place of the time, and right click opens the same menu: pin/unpin,
-  rename, fork, copy id, archive; archived rows get restore instead. Pinned
-  sessions sort first, in Host order.
+  mark/unmark, rename, fork, copy id, archive; archived rows get restore instead.
+  Pinned sessions sort first, in Host order. A mark is a local bookmark kept by
+  the Host half under DSH_HOME (`dsh-opencode-classic-sidebar/marked.json`): it
+  changes no Session state, does not reorder rows, and only bolds the row title
+  (`data-marked`).
 - **Subagent tree** — only the lineage of the open Session is drawn. When the
   main view holds a subagent, each ancestor gets exactly one nested child row
   (`origin === 'subagent'`, walked up the `parentId` chain, at most four levels
@@ -66,9 +69,9 @@ missing service answers 503 and the Client shows a failure notice.
   parent's `subagentCatalog` projection and `unknown` as fallback, so the
   shipped breadcrumb and read-only composer work.
 - **Markers** — `retainedBy.mainView > 0` rings the tile of the project holding
-  the open session; running sessions spin a blue ring, sessions waiting for an
+  the open session; running sessions spin a ring, sessions waiting for an
   answer pulse red faster, `completionUnread` shows a green dot. One marker per
-  tile by priority red → blue → green. The **All** tile carries none of them: it
+  tile by priority attention → running → unread. The **All** tile carries none of them: it
   filters every project at once, so a dot on it would point at no project; its
   tooltip still lists the summed hints. `prefers-reduced-motion` is honoured.
   A running subagent keeps its ancestors spinning even while their own Agent is

@@ -25,6 +25,8 @@ const REFRESH_PATH = '/api/dsh-opencode-classic-sidebar/balance/refresh'
  * browser this plugin replaces. The route is that missing verb, and nothing else.
  */
 const SESSION_RENAME_PATH = '/api/dsh-opencode-classic-sidebar/session-rename'
+/** Local bookmarks for Session rows; they belong to the profile, not to one GUI origin. */
+const MARKED_PATH = '/api/dsh-opencode-classic-sidebar/marked'
 /** Balance moves slowly; reuse a reading within 30s so refresh clicking cannot hammer upstream. */
 const CACHE_MS = 30_000
 const API_KEY_REF = 'DEEPSEEK_API_KEY'
@@ -34,7 +36,7 @@ const GO_USAGE_PATH = '/api/dsh-opencode-classic-sidebar/opencode-go/usage'
 const GO_REFRESH_PATH = '/api/dsh-opencode-classic-sidebar/opencode-go/usage/refresh'
 const GO_API_KEY_REF = 'OPENCODE_GO_API_KEY'
 const GO_USAGE_URL = 'https://opencode.ai/inference/go/v1/usage'
-const VERSION = '0.1.2'
+const VERSION = '0.3.0'
 
 export const inject = ['connection']
 
@@ -65,6 +67,32 @@ function homeDir() {
 /** Current state file: the plugin-private directory under DSH_HOME. */
 function stateFile() {
   return join(homeDir(), 'dsh-opencode-classic-sidebar', 'day-spend.json')
+}
+
+/** Marked Session ids, kept beside the day-spend state so a new GUI port keeps them. */
+function markedFile() {
+  return join(homeDir(), 'dsh-opencode-classic-sidebar', 'marked.json')
+}
+
+function readMarkedIds() {
+  try {
+    const saved = JSON.parse(readFileSync(markedFile(), 'utf8'))
+    return Array.isArray(saved?.ids) ? saved.ids.filter((id) => typeof id === 'string') : []
+  } catch {
+    // Missing or malformed means "nothing marked yet".
+    return []
+  }
+}
+
+function writeMarkedIds(ids) {
+  try {
+    mkdirSync(dirname(markedFile()), { recursive: true })
+    writeFileSync(markedFile(), JSON.stringify({ v: 1, ids }), 'utf8')
+    return true
+  } catch {
+    // Failing to persist only degrades the bookmark; the caller still gets its answer.
+    return false
+  }
 }
 
 /** Earlier plugins kept the same bookkeeping: read once to keep the history. */
@@ -551,5 +579,28 @@ export function apply(ctx) {
         },
       }),
     'opencode-classic: session rename route',
+  )
+
+  // Mark or unmark one Session. The list is tiny and profile-wide, so the route
+  // reads the file, applies one change and writes it back.
+  ctx.effect(
+    () =>
+      ctx.connection.fetch.register({
+        path: MARKED_PATH,
+        methods: ['GET', 'POST'],
+        requestBody: 'buffered',
+        fetch: async (request) => {
+          if (request.method === 'GET') return json({ ok: true, ids: readMarkedIds() })
+          const payload = await readJson(request)
+          const sessionId = typeof payload?.sessionId === 'string' ? payload.sessionId.trim() : ''
+          if (sessionId === '') return json({ ok: false, error: 'sessionId is required' }, 400)
+          const marked = payload?.marked === true
+          const ids = readMarkedIds().filter((id) => id !== sessionId)
+          if (marked) ids.push(sessionId)
+          const saved = writeMarkedIds(ids)
+          return json({ ok: saved, ids })
+        },
+      }),
+    'opencode-classic: marked sessions route',
   )
 }

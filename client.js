@@ -34,6 +34,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
 
     const STORAGE_KEY = 'dsh-opencode-classic-sidebar:selected:v1'
+    const MARKED_URL = '/api/dsh-opencode-classic-sidebar/marked'
     const ALL = '@all'
 
     const CSS = `
@@ -473,6 +474,11 @@ body[data-ds-dark-theme] {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: 13px;
+}
+/* A marked Session is a personal bookmark: the title carries the weight, no
+   extra chrome, so a long list still reads calmly. */
+.dpr-row[data-marked] .dpr-row-title {
+  font-weight: 700;
 }
 .dpr-row-time {
   flex: none;
@@ -1093,6 +1099,8 @@ body div:has(> [data-slot='sidebar.footer.action']) {
           rename: 'Переименовать',
           pin: 'Закрепить',
           unpin: 'Открепить',
+          mark: 'Отметить',
+          unmark: 'Снять отметку',
           fork: 'Форк',
           copyId: 'Копировать ID',
           archive: 'В архив',
@@ -1112,6 +1120,8 @@ body div:has(> [data-slot='sidebar.footer.action']) {
           renamed: 'Готово: переименовано',
           pinned: 'Закреплено',
           unpinned: 'Откреплено',
+          marked: 'Отмечено',
+          unmarked: 'Отметка снята',
           archived: 'Убрано в архив',
           restored: 'Восстановлено',
           idCopied: 'ID скопирован',
@@ -1135,6 +1145,8 @@ body div:has(> [data-slot='sidebar.footer.action']) {
           rename: 'Rename',
           pin: 'Pin',
           unpin: 'Unpin',
+          mark: 'Mark',
+          unmark: 'Unmark',
           fork: 'Fork',
           copyId: 'Copy ID',
           archive: 'Archive',
@@ -1154,6 +1166,8 @@ body div:has(> [data-slot='sidebar.footer.action']) {
           renamed: 'Renamed',
           pinned: 'Pinned',
           unpinned: 'Unpinned',
+          marked: 'Marked',
+          unmarked: 'Mark removed',
           archived: 'Archived',
           restored: 'Restored',
           idCopied: 'ID copied',
@@ -1478,6 +1492,17 @@ body div:has(> [data-slot='sidebar.footer.action']) {
       return pinned.concat(rest)
     }
 
+    /** Marks live on the Host: the Web GUI origin (and its localStorage) changes per run. */
+    function postMarked(sessionId, marked) {
+      fetch(MARKED_URL, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ sessionId, marked }),
+      }).catch(() => {
+        // A failed write only costs persistence, not the mark in this session.
+      })
+    }
+
     /** The project holding the freshest session: the best guess at "where I am". */
     function freshestWorkspaceId(workspaces, list, archivedSet) {
       let best = null
@@ -1509,6 +1534,7 @@ body div:has(> [data-slot='sidebar.footer.action']) {
     const GLYPHS = {
       more: 'M4 8h.01M8 8h.01M12 8h.01',
       pin: 'M6 3h4v3.5l2 2.5H4l2-2.5V3ZM8 9v4',
+      mark: 'M5 3.5h6v9l-3-2-3 2v-9Z',
       rename: 'M3.5 12.5l1-3 6.5-6.5 2.5 2.5-6.5 6.5-3.5 1Z',
       fork: 'M5 3v6a2 2 0 0 0 2 2h4M11 3v9M9 12l2 2 2-2',
       copy: 'M6.5 6.5h6v6h-6v-6ZM9.5 6.5v-3h-6v6h3',
@@ -1733,6 +1759,27 @@ body div:has(> [data-slot='sidebar.footer.action']) {
         () => new Set(Array.isArray(pinnedIds) ? pinnedIds : []),
         [pinnedIds],
       )
+      /** Personal bookmarks, only for the bold title in the list. */
+      const [markedIds, setMarkedIds] = React.useState([])
+      const markedSet = React.useMemo(() => new Set(markedIds), [markedIds])
+      React.useEffect(() => {
+        let cancelled = false
+        fetch(MARKED_URL)
+          .then((response) => (response.ok ? response.json() : null))
+          .then((payload) => {
+            if (cancelled || !Array.isArray(payload?.ids)) return
+            setMarkedIds(payload.ids.filter((id) => typeof id === 'string'))
+          })
+          .catch(() => {})
+        return () => { cancelled = true }
+      }, [])
+      const toggleMarked = React.useCallback((sessionId) => {
+        const marked = !markedSet.has(sessionId)
+        setMarkedIds((previous) => marked
+          ? previous.concat(sessionId)
+          : previous.filter((id) => id !== sessionId))
+        postMarked(sessionId, marked)
+      }, [markedSet])
 
       // A remembered cell survives restarts, but never wins over deleted data.
       const selection = React.useMemo(() => {
@@ -1875,6 +1922,11 @@ body div:has(> [data-slot='sidebar.footer.action']) {
       /** Every menu action lands here: pick the service call by item kind. */
       const runAction = React.useCallback(async (action) => {
         setMenu(null)
+        if (action.kind === 'mark' || action.kind === 'unmark') {
+          toggleMarked(action.id)
+          setNotice(action.kind === 'mark' ? text.marked : text.unmarked)
+          return
+        }
         const uiWorkspace = service('uiWorkspace')
         if (uiWorkspace === undefined) return
         try {
@@ -1907,7 +1959,7 @@ body div:has(> [data-slot='sidebar.footer.action']) {
           console.error('[opencode-classic] action failed', error)
           setNotice(action.kind === 'archive' && action.running === true ? text.archiveBusy : text.actionFailed)
         }
-      }, [openSession, text])
+      }, [openSession, text, toggleMarked])
 
       /** Rename/delete dialog submit. */
       const submitDialog = React.useCallback(async () => {
@@ -2066,6 +2118,7 @@ body div:has(> [data-slot='sidebar.footer.action']) {
           tabIndex: 0,
           title: hint === null ? row.displayTitle : row.displayTitle + ' — ' + hint,
           'data-current': row.id === liveSessionId ? 'true' : undefined,
+          'data-marked': markedSet.has(row.id) ? 'true' : undefined,
           'data-archived': archivedOnly ? 'true' : undefined,
           'data-subagent': depth > 0 ? 'true' : undefined,
           style: depth > 0 ? { paddingLeft: 8 + depth * 14 } : undefined,
@@ -2119,6 +2172,9 @@ body div:has(> [data-slot='sidebar.footer.action']) {
             ? { kind: 'unpin', label: text.unpin, icon: 'pin' }
             : { kind: 'pin', label: text.pin, icon: 'pin' })
         }
+        items.push(markedSet.has(menu.id)
+          ? { kind: 'unmark', label: text.unmark, icon: 'mark' }
+          : { kind: 'mark', label: text.mark, icon: 'mark' })
         items.push({ kind: 'renameSession', label: text.rename, icon: 'rename' })
         if (menu.archived !== true) items.push({ kind: 'fork', label: text.fork, icon: 'fork' })
         items.push({ kind: 'copyId', label: text.copyId, icon: 'copy' })

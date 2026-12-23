@@ -12,7 +12,7 @@ OpenCode's code, and is not affiliated with the OpenCode project.
 ![The sidebar: project column with live markers, the project header with its path, the New session bar and the session list](assets/sidebar-overview.png)
 
 Top to bottom in that screenshot: the **project column** — **All**, then one tile
-per project (the project open in the main view wears a ring and a spinning blue
+per project (the project open in the main view wears a ring and a spinning
 marker),
 then the **+** tile — the **project header** with the session count, the project
 **…** menu, the archive toggle and the shortened `~` path of the workspace, the
@@ -45,22 +45,24 @@ comes back.
   wordmark: only the collapse toggle stays (it sits in the caption strip on
   Windows), which also gives the column that much more height.
 - **Session list of the selected project** — title and relative time; pinned
-  sessions lead; the session shown in the main view is filled in.
+  sessions lead; marked sessions keep their place but their title is bold; the
+  session shown in the main view is filled in.
 - **Subagent tree** — while a subagent's own session is open in the main view,
   its lineage appears under the parent session, indented with a branch guide.
   Nothing is listed otherwise: subagents are not a permanent part of the list.
   Clicking the child opens its transcript (with the shipped parent/child
   breadcrumb); one-shot subagents open read-only.
 - **Markers** — a ring on the tile that holds the session open in the main view, a
-  spinning blue ring while a session of that project runs, a faster red pulse
+  spinning ring while a session of that project runs, a faster red pulse
   when a session waits for your answer (approval or question), a green dot for a
   finished session you have not looked at yet. Only project tiles carry a dot:
   the **All** tile is a filter over every project, so it stays bare and keeps the
   summed hints in its tooltip. A session waiting for a running subagent keeps
   its spinner, and the subagent's own dot appears in the tree.
 - **Session actions** — the **…** button on a hovered row or a right click opens
-  the row menu: pin/unpin, rename, fork, copy id, archive. Archived sessions are
-  restored from the archive view, not deleted.
+  the row menu: pin/unpin, mark/unmark (a local bookmark that bolds the title),
+  rename, fork, copy id, archive. Archived sessions are restored from the archive
+  view, not deleted.
 - **Project actions** — right click on a tile or the **…** in the project header:
   rename, or delete the workspace from the registry (the folder on disk is kept).
 - **Archive view** — a toggle in the project header lists archived sessions of
